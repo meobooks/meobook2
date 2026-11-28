@@ -1453,7 +1453,24 @@ function JlptVocab({jl:o,theme:a,notebooks:nbs=[],stats:vs={},onSyncToNotebook})
       E("div",{className:"flex gap-2"},
         E("button",{onClick:()=>importBulk(false),style:{backgroundColor:a.accent},className:"px-5 py-2 rounded-xl text-white text-xs font-bold"},"Thêm từ mới (bỏ qua trùng)"),
         E("button",{onClick:()=>setBulk(null),style:{backgroundColor:a.accentSoft},className:"px-4 py-2 rounded-xl text-xs font-bold"},"Đóng"))),
+    q&&E("div",{className:"space-y-3"},
+      E("p",{className:"text-xs font-bold opacity-70 px-1"},P.length?("Tìm thấy "+P.length+" từ"):"Không tìm thấy từ nào khớp với \""+q+"\""),
+      P.slice(0,60).map(v=>E("div",{key:v.id,className:"p-5 rounded-3xl border",style:N},
+        E("div",{className:"flex flex-wrap items-baseline gap-3"},
+          E("span",{className:"text-2xl font-extrabold"},v.kanji||v.word),
+          v.kanji&&v.word&&v.word!==v.kanji&&E("span",{className:"text-sm opacity-70"},v.word),
+          v.reading&&E("span",{className:"text-sm font-bold opacity-80"},v.reading)),
+        E("p",{className:"mt-2 text-base font-bold"},v.meaning||"(chưa có nghĩa)"),
+        v.sino_viet&&E("p",{className:"text-xs opacity-80 mt-1"},"Hán Việt: "+v.sino_viet),
+        v.word_type&&E("p",{className:"text-xs opacity-80"},"Từ loại: "+v.word_type),
+        v.example_jp&&E("p",{className:"text-sm mt-3"},"Ví dụ: "+v.example_jp),
+        v.example_vi&&E("p",{className:"text-xs opacity-80"},v.example_vi),
+        v.notes&&E("p",{className:"text-xs mt-2 opacity-80"},"Ghi chú: "+v.notes),
+        (v.topic||v.status)&&E("div",{className:"flex flex-wrap gap-2 mt-3 text-[11px] font-bold"},
+          v.topic&&E("span",{className:"px-2 py-1 rounded-full",style:{backgroundColor:a.accentSoft}},"Chủ đề: "+v.topic),
+          v.status&&E("span",{className:"px-2 py-1 rounded-full",style:{backgroundColor:a.accentSoft}},"Trạng thái: "+v.status))))),
     groups.map(g=>{
+      if(q)return null;
       const items=P.filter(v=>inG(v,g));
       const total=o.vocab.filter(v=>inG(v,g)).length;
       if(g.id==="_"&&!total)return null;
