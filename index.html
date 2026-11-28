@@ -174,7 +174,7 @@ function useJlpt(o,a,c,onXp,onRes){
       filtered.push({word:m.word||m.kanji||"",kanji:m.kanji||null,reading:m.reading||null,sino_viet:m.sino_viet||null,meaning:m.meaning||"",word_type:m.word_type||null,jlpt_level:"N2",topic:m.topic||null,status:m.status||"new",favorite:!!m.favorite,tags:m.tags||[],notes:null,example_jp:m.example_jp||null,example_vi:m.example_vi||null});
     });
     if(!filtered.length)return{added:0,dups:dupList,items:[]};
-    let p;if(b){const{data:m,error:C}=await supabase.from("vocab_items").insert(filtered).select();if(C)return console.error(C),c("Lỗi thêm từ vựng"),{added:0,dups:dupList,items:[]};p=m,await D(supabase.from("srs_records").upsert(p.map(g=>({user_id:o.id,vocab_id:g.id})),{onConflict:"user_id,vocab_id"}))}else{const m=new Date().toISOString();p=filtered.map(C=>({...C,id:jlId(),user_id:o.id,created_at:m,updated_at:m}))}
+    let p;let offlineQ=null;if(b){let m=null,C=null;try{const r=await supabase.from("vocab_items").insert(filtered).select();m=r.data;C=r.error}catch(err){C=err}if(C){const netErr=/fetch|network|failed/i.test(String(C.message||C));if(navigator.onLine&&!netErr){console.error(C);c("Lỗi thêm từ vựng");return{added:0,dups:dupList,items:[]};}offlineQ=true;}else{p=m;await D(supabase.from("srs_records").upsert(p.map(g=>({user_id:o.id,vocab_id:g.id})),{onConflict:"user_id,vocab_id"}))}}if(!p){const m=new Date().toISOString();p=filtered.map(C=>({...C,id:jlId(),user_id:o.id,created_at:m,updated_at:m}));if(offlineQ){const q=readJSON("meobooks_vocab_queue_v1",[]);p.forEach((it,idx)=>q.push({localId:it.id,row:{...filtered[idx]}}));writeJSON("meobooks_vocab_queue_v1",q);c("Đã lưu trên máy, sẽ đồng bộ khi có mạng");}}
     const h=Object.fromEntries(p.map(m=>[m.id,{vocab_id:m.id,ease_factor:2.5,interval_days:0,repetitions:0,next_review:dayKey(),last_reviewed:null}]));
     return u(m=>({vocab:[...p,...m.vocab],srs:{...m.srs,...h}})),await z(),await B("add",p.length),await j(p.length>0?Math.min(5,Math.max(1,Math.ceil(p.length/5))):0,"vocab_add"),await w(),{added:p.length,dups:dupList,items:p};
   };
@@ -4187,6 +4187,31 @@ function App(){
     K("Đã đưa "+add.length+" từ sang sổ !");
   };
   React.useEffect(()=>{const h=e=>sendToStar(e.detail||[]);window.addEventListener("meo:sendStar",h);return()=>window.removeEventListener("meo:sendStar",h);},[sendToStar]);
+  // Đồng bộ các từ đã thêm khi offline lên Supabase khi có mạng trở lại
+  const flushVocabQueue=async()=>{
+    if(!b||!navigator.onLine)return;
+    const q=readJSON("meobooks_vocab_queue_v1",[]);
+    if(!q.length)return;
+    const left=[];
+    for(const it of q){
+      try{
+        const r=await supabase.from("vocab_items").insert(it.row).select();
+        if(r.error||!r.data||!r.data[0]){left.push(it);continue;}
+        const srvId=r.data[0].id;
+        await supabase.from("srs_records").upsert({user_id:o.id,vocab_id:srvId},{onConflict:"user_id,vocab_id"});
+        u(m=>{const x={...m.srs};if(x[it.localId]){x[srvId]={...x[it.localId],vocab_id:srvId};delete x[it.localId];}
+          return{vocab:m.vocab.map(v=>v.id===it.localId?{...v,id:srvId,pending:false}:v),srs:x};});
+      }catch(e){left.push(it);}
+    }
+    writeJSON("meobooks_vocab_queue_v1",left);
+    if(q.length!==left.length)K("Đã đồng bộ "+(q.length-left.length)+" từ vựng lên tài khoản");
+  };
+  React.useEffect(()=>{
+    const h=()=>flushVocabQueue();
+    window.addEventListener("online",h);
+    flushVocabQueue();
+    return()=>window.removeEventListener("online",h);
+  },[b]);
   // Khi thêm/sửa từ ở mục Từ vựng hoặc YouTube, tự động liên kết vào bảng từ vựng của sổ tương ứng
   const syncWordToNotebook=(vocabId,vObj)=>{
     if(!vObj||!vObj.notebookId)return;
