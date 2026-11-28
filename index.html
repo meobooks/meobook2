@@ -4187,6 +4187,16 @@ function App(){
     K("Đã đưa "+add.length+" từ sang sổ !");
   };
   React.useEffect(()=>{const h=e=>sendToStar(e.detail||[]);window.addEventListener("meo:sendStar",h);return()=>window.removeEventListener("meo:sendStar",h);},[sendToStar]);
+  // Đưa lại các từ đang chờ trong hàng đợi vào danh sách (kể cả khi tải lại lúc offline hoặc khi dữ liệu cloud được nạp lại)
+  React.useEffect(()=>{
+    if(!v.ready)return;
+    const q=readJSON("meobooks_vocab_queue_v1",[]);
+    const missing=q.filter(it=>!(f.current.vocab||[]).some(x=>x.id===it.localId));
+    if(!missing.length)return;
+    const t=new Date().toISOString();
+    u(m=>({vocab:[...missing.map(it=>({...it.row,id:it.localId,created_at:t,updated_at:t,pending:true,tags:it.row.tags||[]})),...m.vocab],
+      srs:{...m.srs,...Object.fromEntries(missing.map(it=>[it.localId,{vocab_id:it.localId,ease_factor:2.5,interval_days:0,repetitions:0,next_review:dayKey(),last_reviewed:null}]))}}));
+  },[v.ready,(v.vocab||[]).length,b]);
   // Đồng bộ các từ đã thêm khi offline lên Supabase khi có mạng trở lại
   const flushVocabQueue=async()=>{
     if(!b||!navigator.onLine)return;
