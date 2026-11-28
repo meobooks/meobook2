@@ -2798,6 +2798,84 @@ const langOfWord=(v,nbs)=>{const nb=(nbs||[]).find(n=>n.id===nbOf(v));const s=nb
 /* ===================== LANTERN LANE · Lộ trình (nội dung từ Supabase) ===================== */
 const RM_LANGS=[{id:"ja",title:"Tiếng Nhật"},{id:"zh",title:"Tiếng Trung"},{id:"en",title:"Tiếng Anh"}];RM_LV_BY_LANG={ja:[{id:"n5",title:"N5"},{id:"n4",title:"N4"},{id:"n3",title:"N3"},{id:"n2",title:"N2"},{id:"n1",title:"N1"}],zh:[{id:"hsk1",title:"HSK 1"},{id:"hsk2",title:"HSK 2"},{id:"hsk3",title:"HSK 3"},{id:"hsk4",title:"HSK 4"},{id:"hsk5",title:"HSK 5"},{id:"hsk6",title:"HSK 6"},{id:"hsk7",title:"HSK 7"},{id:"hsk8",title:"HSK 8"},{id:"hsk9",title:"HSK 9"}],en:[{id:"a1",title:"A1"},{id:"a2",title:"A2"},{id:"b1",title:"B1"},{id:"b2",title:"B2"},{id:"c1",title:"C1"},{id:"c2",title:"C2"}]};
 const rmNorm=s=>String(s||"").trim().toLowerCase().replace(/\s+/g," ");
+const parseVocabLines=content=>{
+  const lines=String(content||"").split(/\n/).map(x=>x.trim()).filter(Boolean);
+  const rows=[],others=[];
+  lines.forEach((ln,i)=>{
+    const p=ln.split("|").map(x=>x.trim());
+    if(p.length>=7&&/^\d+$/.test(p[0])){
+      rows.push({id:"rm-"+p[0]+"-"+i,stt:p[0],word:p[1],reading:p[2],meaning:p[3],example:p[4],example_pinyin:p[5],translation:p.slice(6).join(" | ")});
+    }else others.push(ln);
+  });
+  return {rows,others};
+};
+
+function RmVocabTable({rows,others,theme:a}){
+  const E=React.createElement;
+  const [quiz,setQuiz]=React.useState({mode:null,ans:{},checked:false});
+  const qMode=quiz.mode;
+  const card={backgroundColor:a.card,borderColor:a.border,color:a.text};
+  const normQ=x=>String(x||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[\s.,;:!?'"。，、；：！？]/g,"");
+  const qOk=(r,v)=>{const t=normQ(v);if(!t)return false;
+    if(qMode==="w2m")return normQ(r.meaning)===t||String(r.meaning||"").split(/[;,；，、\/]/).some(x=>normQ(x)===t);
+    return t===normQ(r.word)||(!!r.reading&&t===normQ(r.reading));};
+  const qExp=r=>qMode==="w2m"?(r.meaning||""):(r.word||"");
+  const qScore=rows.filter(r=>qOk(r,quiz.ans[r.id])).length;
+  const btn=(label,fn,pr)=>E("button",{onClick:fn,className:"tap-fx px-3 py-1.5 rounded-xl text-xs font-extrabold border",style:{backgroundColor:pr?a.accent:a.accentSoft,color:pr?"#fff":a.text,borderColor:a.border}},label);
+  const bar=quiz.mode
+    ?E("div",{className:"flex flex-wrap items-center gap-2"},
+        E("span",{className:"text-xs font-extrabold"},qMode==="w2m"?"Kiểm tra: Từ → Nghĩa":"Kiểm tra: Nghĩa → Từ"),
+        !quiz.checked&&btn("✓ Chấm điểm",()=>setQuiz(q=>({...q,checked:true})),true),
+        quiz.checked&&E("span",{className:"text-xs font-extrabold"},"Điểm: "+qScore+"/"+rows.length),
+        btn("↺ Làm lại",()=>setQuiz(q=>({...q,ans:{},checked:false})),false),
+        btn("✕ Thoát kiểm tra",()=>setQuiz({mode:null,ans:{},checked:false}),false))
+    :E("div",{className:"flex flex-wrap items-center gap-2"},
+        E("span",{className:"text-xs font-extrabold"},"🧠 Kiểm tra từ vựng:"),
+        btn("Từ → Nghĩa",()=>setQuiz({mode:"w2m",ans:{},checked:false}),false),
+        btn("Nghĩa → Từ",()=>setQuiz({mode:"m2w",ans:{},checked:false}),false));
+  const quizTable=E("div",{className:"overflow-x-auto rounded-2xl border",style:{borderColor:a.border}},
+    E("table",{className:"w-full text-xs text-left border-collapse"},
+      E("thead",null,E("tr",{style:{backgroundColor:a.accentSoft},className:"font-extrabold"},
+        E("th",{className:"p-2 border-b"},qMode==="w2m"?"Từ vựng":"Nghĩa"),
+        E("th",{className:"p-2 border-b"},qMode==="w2m"?"Nhập nghĩa":"Nhập từ vựng"),
+        quiz.checked&&E("th",{className:"p-2 border-b"},"Kết quả"))),
+      E("tbody",null,rows.map(r=>E("tr",{key:r.id,className:"border-b"},
+        E("td",{className:"p-2 font-bold"},qMode==="w2m"?r.word:r.meaning),
+        E("td",{className:"p-2"},E("input",{value:quiz.ans[r.id]||"",disabled:quiz.checked,
+          onChange:e=>{const v=e.target.value;setQuiz(q=>({...q,ans:{...q.ans,[r.id]:v}}))},
+          className:"w-full px-2 py-1 rounded-lg border text-sm",style:{borderColor:a.border,backgroundColor:"transparent",color:a.text}})),
+        quiz.checked&&E("td",{className:"p-2 font-bold"},qOk(r,quiz.ans[r.id])
+          ?E("span",{style:{color:"#2E8B57"}},"✓ Đúng")
+          :E("span",{style:{color:"#C0392B"}},"✗ Đáp án: "+qExp(r))))))));
+  const normalTable=E("div",{className:"overflow-x-auto rounded-2xl border",style:{borderColor:a.border}},
+    E("table",{className:"w-full text-xs text-left border-collapse"},
+      E("thead",null,E("tr",{style:{backgroundColor:a.accentSoft},className:"font-extrabold"},
+        E("th",{className:"p-2 border-b"},"STT"),
+        E("th",{className:"p-2 border-b"},"Từ vựng"),
+        E("th",{className:"p-2 border-b"},"Pinyin"),
+        E("th",{className:"p-2 border-b"},"Nghĩa"),
+        E("th",{className:"p-2 border-b"},"Câu ví dụ"),
+        E("th",{className:"p-2 border-b"},"Pinyin ví dụ"),
+        E("th",{className:"p-2 border-b"},"Dịch nghĩa"),
+        E("th",{className:"p-2 border-b text-center"},"Sổ !"))),
+      E("tbody",null,rows.map(r=>E("tr",{key:r.id,className:"border-b"},
+        E("td",{className:"p-2"},r.stt),
+        E("td",{className:"p-2 font-bold text-base"},r.word),
+        E("td",{className:"p-2"},r.reading),
+        E("td",{className:"p-2"},r.meaning),
+        E("td",{className:"p-2"},r.example),
+        E("td",{className:"p-2"},r.example_pinyin),
+        E("td",{className:"p-2"},r.translation),
+        E("td",{className:"p-2 text-center"},E("button",{title:"Đưa sang sổ !",
+          onClick:()=>window.dispatchEvent(new CustomEvent("meo:sendStar",{detail:[r]})),
+          className:"tap-fx text-sm font-extrabold px-2.5 py-1 rounded-lg border",
+          style:{backgroundColor:a.accentSoft,color:a.text,borderColor:a.border}},"✓")))))))
+  return E("div",{style:card,className:"p-6 rounded-3xl border space-y-4"},
+    others.map((t,k)=>E("p",{key:k,className:"text-sm opacity-80"},t)),
+    bar,
+    quiz.mode?quizTable:normalTable);
+}
+
 function RmLesson({lesson:l,theme:a,done,doneMap,onDone,onBack}){
   const E=React.createElement;
   const dm=doneMap||{};
@@ -2863,6 +2941,7 @@ function RmLesson({lesson:l,theme:a,done,doneMap,onDone,onBack}){
     return null;
   };
   const paras=(l.content||"").split(/\n\s*\n/).filter(Boolean);
+  const vParsed=parseVocabLines(l.content);
   const F=l.fields||null;
   const fieldCard=f=>{
     const cell=(k,lab,cls,big)=>f[k]?E("div",{key:k,className:"rounded-2xl px-4 py-3",style:{backgroundColor:a.accentSoft,gridColumn:cls==="full"?"1 / -1":undefined}},
@@ -2908,8 +2987,8 @@ function RmLesson({lesson:l,theme:a,done,doneMap,onDone,onBack}){
     F?fieldCard(F):null,
     !F&&E("h2",{className:"text-2xl font-extrabold"},l.title),
     !F&&l.note&&E("p",{className:"text-xs opacity-75 -mt-3"},l.note),
-    !F&&E("div",{style:card,className:"p-6 rounded-3xl border space-y-3"},
-      paras.length?paras.map((p,k)=>E("p",{key:k,className:"text-sm leading-relaxed whitespace-pre-line"},p)):E("p",{className:"text-sm opacity-70"},"Bài này chưa có nội dung đọc.")),
+    !F&&(vParsed.rows.length?E(RmVocabTable,{rows:vParsed.rows,others:vParsed.others,theme:a}):E("div",{style:card,className:"p-6 rounded-3xl border space-y-3"},
+      paras.length?paras.map((p,k)=>E("p",{key:k,className:"text-sm leading-relaxed whitespace-pre-line"},p)):E("p",{className:"text-sm opacity-70"},"Bài này chưa có nội dung đọc."))),
     block);
 }
 function N2Roadmap({theme:a,done,onDone,subject}){
@@ -4102,6 +4181,7 @@ function App(){
     de.current={...de.current,pages:nxt};U(nxt);W({pages:nxt});
     K("Đã đưa "+add.length+" từ sang sổ !");
   };
+  React.useEffect(()=>{const h=e=>sendToStar(e.detail||[]);window.addEventListener("meo:sendStar",h);return()=>window.removeEventListener("meo:sendStar",h);},[sendToStar]);
   // Khi thêm/sửa từ ở mục Từ vựng hoặc YouTube, tự động liên kết vào bảng từ vựng của sổ tương ứng
   const syncWordToNotebook=(vocabId,vObj)=>{
     if(!vObj||!vObj.notebookId)return;
