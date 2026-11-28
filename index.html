@@ -6,6 +6,11 @@
 <title>meobooks – My Little Learning World</title>
 <meta name="description" content="Sổ tay học tập kawaii: ghi chú, từ vựng thống nhất, học bài ngắt quãng thông minh, Pomodoro cho tiếng Nhật, tiếng Trung và tiếng Anh.">
 <meta name="theme-color" content="#FFFDF8">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="./icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="./icon-512.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="meobooks">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://eajwseopzkmoeriqlpry.supabase.co" crossorigin>
@@ -4502,6 +4507,6 @@ return H("div",{className:"min-h-screen bg-gradient-to-br from-[#F8DDE8] via-[#F
 }
 const root=ReactDOM.createRoot(document.getElementById("root"));root.render(React.createElement(App,null));
 })();</script>
-<script>if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))</script>
+<script>if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol))addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}))</script>
 </body>
 </html>
